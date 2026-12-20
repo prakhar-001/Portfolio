@@ -1,145 +1,115 @@
-"use client"
-import Link from 'next/link'
-import React , { useEffect, useState} from 'react'
+"use client";
 
-
-import { FaInstagram } from "react-icons/fa";
-import { FaGithub } from "react-icons/fa";
-import { FaLinkedin } from "react-icons/fa";
-import { FaXTwitter } from "react-icons/fa6";
+import { useEffect, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { IoMenu } from "react-icons/io5";
-import { IoClose } from "react-icons/io5";
-
-import { motion, useAnimationControls } from "framer-motion"
-import { scrollToSection } from '@/utils';
-
+import MobileMenu from "@/components/MobileMenu";
 import { LinkPreview } from "@/components/ui/link-preview";
+import SocialIcon from "@/components/SocialIcon";
+import { navItems, person, socials } from "@/data";
 
-import { HoverEffect } from "./ui/card-hover-effect";
+const activeSocials = socials.filter((social) => social.url);
 
-
-
-export const projects = [
-    {
-      title: "Home",
-      link: "home",
-    },
-    {
-      title: "About",
-      link: "about",
-    },
-    {
-      title: "Projects",
-      link: "projects",
-    },
-    // {
-    //   title: "Experience",
-    //   link: "experience",
-    // },
-    {
-      title: "Contact",
-      link: "contact",
-    },
-  ];
-
-
-const mobileMenuVariants = {
-  close: {
-    width: 0,
-    transition: {
-      type: 'spring',
-      damping: 15,
-      duration: 0.5,
-    }
-  },
-  open: {
-    width: '250px',
-    transition: {
-      type: 'spring',
-      damping: 15,
-      duration: 0.8,
-    }
-  },
-}
-
-const NavBar = () => {
-
-  const [menuOpen, setMenuOpen] = useState(false)
-  const mobileMenuControls = useAnimationControls()
+// The section currently in the middle of the screen
+function useActiveSection() {
+  const [active, setActive] = useState(null);
 
   useEffect(() => {
-    if(menuOpen) {
-      mobileMenuControls.start('open')
-    }
-    else {
-      mobileMenuControls.start('close')
-    }
-  }, [menuOpen])
+    const sections = [...document.querySelectorAll("main > section")];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.find((item) => item.isIntersecting);
+        if (entry) setActive(entry.target.id);
+      },
+      { rootMargin: "-45% 0px -54% 0px" },
+    );
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
 
-  return (
-    <nav style={{ zIndex: 10 }} className='flex items-center justify-between flex-wrap px-4 lg:px-10 h-16 w-full text-white p-2 sm:p-1 bg-gray-900 fixed top-0'>
-        <div className="h-full cursor-pointer" onClick={() => scrollToSection('home')}>
-          <img src="/logo.jpg" alt="" className='h-full'/>
-        </div>
-
-        {/* Hover Efeect Nav Items */}
-        <HoverEffect items={projects} className='hidden lg:flex'/>
-
-        <div className="flex flex-row items-center gap-5">
-          {/*Socials  */}
-          <ul className='hidden md:flex items-center justify-center gap-5 text-2xl lg:text-xl'>
-            <LinkPreview url="https://www.linkedin.com/in/prakhar-bhawsar-developer16/" className="font-bold">
-              <FaLinkedin />
-            </LinkPreview>
-            <LinkPreview url="https://github.com/prakhar-001" className="font-bold">
-              <FaGithub />
-            </LinkPreview>
-            <LinkPreview url="https://x.com/" className="font-bold">
-              <FaXTwitter />
-            </LinkPreview>
-            <LinkPreview url="https://www.instagram.com/" className="font-bold">
-              <FaInstagram />
-            </LinkPreview>
-          </ul>
-
-          {/* Mobile Menu Toggle */}
-          {menuOpen? 
-            <div className="Menu text-white flex lg:hidden cursor-pointer" onClick={() => setMenuOpen(!menuOpen)}>
-              <IoClose className='text-3xl' />
-            </div>
-            :
-            <div className="Menu text-white flex lg:hidden cursor-pointer" onClick={() => setMenuOpen(!menuOpen)}>
-              <IoMenu className='text-3xl' />
-            </div> 
-          }   
-        </div>
-
-        {/* Mobile Menu Items */}
-        {menuOpen && (
-          <motion.div 
-            className="absolute top-16 mt-2 mr-2 right-0 py-2 px-5 bg-gray-900 text-white font-bold flex flex-col items-center gap-7 py-0-5 rounded-xl border-2 shadow-xl shadow-gray-700 pt-5"
-            variants={mobileMenuVariants}
-            animate={mobileMenuControls}
-          >
-            
-
-            {/* Hover Efeect Nav Items */}
-            <HoverEffect items={projects} className='flex'/>
-
-            <div className="flex justify-between text-2xl mt-10 mb-3 w-5/6">
-              <Link href={'https://www.linkedin.com/in/prakhar-bhawsar-developer16/'} ><FaLinkedin /></Link>
-              <Link href={'https://github.com/prakhar-001'} ><FaGithub /></Link>
-              <Link href={'https://x.com/'} ><FaXTwitter /></Link>
-              <Link href={'https://www.instagram.com/'} ><FaInstagram /></Link>
-            </div>
-
-            
-
-          </motion.div>
-        )}
-
-    </nav>
-  )
+  return active;
 }
 
-export default NavBar
+export default function NavBar() {
+  const [open, setOpen] = useState(false);
+  const active = useActiveSection();
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <header className="scroll-edge sticky top-3 z-50">
+      <nav
+        aria-label="Main"
+        className="material shell flex h-[60px] items-center justify-between rounded-full pl-6 pr-2 lg:grid lg:grid-cols-[1fr_auto_1fr]"
+      >
+        <a
+          href="#top"
+          className="press flex min-h-11 items-center justify-self-start font-semibold tracking-[-0.01em]"
+        >
+          {person.name}
+        </a>
+
+        <ul className="hidden items-center lg:flex">
+          {navItems.map((item) => {
+            const current = active === item.id;
+            return (
+              <li key={item.id} className="relative">
+                {current ? (
+                  <motion.span
+                    layoutId="nav-highlight"
+                    className="absolute inset-y-1 inset-x-0 rounded-full bg-white/[0.14]"
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { type: "spring", bounce: 0, duration: 0.4 }
+                    }
+                  />
+                ) : null}
+                <a
+                  href={`#${item.id}`}
+                  aria-current={current ? "true" : undefined}
+                  className={`press relative flex min-h-11 items-center rounded-full px-4 text-[15px] font-medium ${
+                    current ? "text-white" : "text-soft hover:text-white"
+                  }`}
+                >
+                  {item.title}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Hovering an icon shows a live preview of that website */}
+        <ul className="hidden items-center justify-self-end lg:flex">
+          {activeSocials.map((social) => (
+            <li key={social.id}>
+              <LinkPreview
+                url={social.url}
+                label={social.label}
+                className="press flex h-11 w-11 items-center justify-center rounded-full text-xl text-ink hover:bg-white/10"
+              >
+                <SocialIcon id={social.id} />
+              </LinkPreview>
+            </li>
+          ))}
+        </ul>
+
+        <button
+          type="button"
+          aria-label="Open menu"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="press flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-2xl lg:hidden"
+        >
+          <IoMenu aria-hidden="true" />
+        </button>
+      </nav>
+
+      <MobileMenu
+        open={open}
+        onClose={() => setOpen(false)}
+        active={active}
+        socials={activeSocials}
+      />
+    </header>
+  );
+}

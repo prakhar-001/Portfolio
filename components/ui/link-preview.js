@@ -7,72 +7,70 @@ import {
   AnimatePresence,
   motion,
   useMotionValue,
+  useReducedMotion,
   useSpring,
 } from "framer-motion";
-import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 export const LinkPreview = ({
   children,
   url,
+  label,
   className,
   width = 400,
   height = 250,
   quality = 50,
-  layout = "fixed",
-  isStatic = false,
-  imageSrc = "",
 }) => {
-  let src;
-  if (!isStatic) {
-    const params = encode({
-      url,
-      screenshot: true,
-      meta: false,
-      embed: "screenshot.url",
-      colorScheme: "dark",
-      "viewport.isMobile": true,
-      "viewport.deviceScaleFactor": 1,
-      "viewport.width": width * 3,
-      "viewport.height": height * 3,
-    });
-    src = `https://api.microlink.io/?${params}`;
-  } else {
-    src = imageSrc;
-  }
+  const params = encode({
+    url,
+    screenshot: true,
+    meta: false,
+    embed: "screenshot.url",
+    colorScheme: "dark",
+    "viewport.isMobile": true,
+    "viewport.deviceScaleFactor": 1,
+    "viewport.width": width * 3,
+    "viewport.height": height * 3,
+  });
+  const src = `https://api.microlink.io/?${params}`;
 
   const [isOpen, setOpen] = React.useState(false);
+  const [preload, setPreload] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
+  const reduceMotion = useReducedMotion();
 
-  const [isMounted, setIsMounted] = React.useState(false);
-
+  // Fetch the screenshot after the page has loaded, and only on devices that
+  // can hover, so it never slows down the first view or uses phone data.
   React.useEffect(() => {
-    setIsMounted(true);
+    if (!window.matchMedia("(hover: hover) and (min-width: 1024px)").matches) {
+      return;
+    }
+    const timer = setTimeout(() => setPreload(true), 1500);
+    return () => clearTimeout(timer);
   }, []);
 
-  const springConfig = { stiffness: 100, damping: 15 };
   const x = useMotionValue(0);
-
-  const translateX = useSpring(x, springConfig);
+  const translateX = useSpring(x, { stiffness: 100, damping: 15 });
 
   const handleMouseMove = (event) => {
-    const targetRect = event.target.getBoundingClientRect();
+    if (reduceMotion) return;
+    const targetRect = event.currentTarget.getBoundingClientRect();
     const eventOffsetX = event.clientX - targetRect.left;
-    const offsetFromCenter = (eventOffsetX - targetRect.width / 2) / 2; // Reduce the effect to make it subtle
-    x.set(offsetFromCenter);
+    x.set((eventOffsetX - targetRect.width / 2) / 2);
   };
 
   return (
     <>
-      {isMounted ? (
+      {preload && !failed ? (
         <div className="hidden">
           <Image
             src={src}
             width={width}
             height={height}
             quality={quality}
-            layout={layout}
-            priority={true}
-            alt="hidden image"
+            loading="eager"
+            alt=""
+            onError={() => setFailed(true)}
           />
         </div>
       ) : null}
@@ -80,60 +78,70 @@ export const LinkPreview = ({
       <HoverCardPrimitive.Root
         openDelay={50}
         closeDelay={100}
-        onOpenChange={(open) => {
-          setOpen(open);
-        }}
+        onOpenChange={setOpen}
       >
         <HoverCardPrimitive.Trigger
           onMouseMove={handleMouseMove}
-          className={cn("text-black dark:text-white", className)}
+          className={cn(className)}
           href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
         >
           {children}
         </HoverCardPrimitive.Trigger>
 
         <HoverCardPrimitive.Content
-          className="[transform-origin:var(--radix-hover-card-content-transform-origin)]"
-          side="top"
+          className="z-50 [transform-origin:var(--radix-hover-card-content-transform-origin)]"
+          side="bottom"
           align="center"
           sideOffset={10}
+          collisionPadding={16}
         >
           <AnimatePresence>
             {isOpen && (
               <motion.div
-                initial={{ opacity: 0, y: 20, scale: 0.6 }}
+                initial={reduceMotion ? false : { opacity: 0, y: -12, scale: 0.7, filter: "blur(8px)" }}
                 animate={{
                   opacity: 1,
                   y: 0,
                   scale: 1,
-                  transition: {
-                    type: "spring",
-                    stiffness: 260,
-                    damping: 20,
-                  },
+                  filter: "blur(0px)",
+                  transition: { type: "spring", bounce: 0, duration: 0.4 },
                 }}
-                exit={{ opacity: 0, y: 20, scale: 0.6 }}
-                className="shadow-xl rounded-xl"
-                style={{
-                  x: translateX,
-                }}
+                className="material rounded-[22px]"
+                style={{ x: translateX, transformOrigin: "var(--radix-hover-card-content-transform-origin)" }}
               >
-                <Link
+                <a
                   href={url}
-                  className="block p-1 bg-white border-2 border-transparent shadow rounded-xl hover:border-neutral-200 dark:hover:border-neutral-800"
-                  style={{ fontSize: 0 }}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  tabIndex={-1}
+                  className="block p-1.5"
                 >
-                  <Image
-                    src={isStatic ? imageSrc : src}
-                    width={width}
-                    height={height}
-                    quality={quality}
-                    layout={layout}
-                    priority={true}
-                    className="rounded-lg"
-                    alt="preview image"
-                  />
-                </Link>
+                  {failed ? (
+                    <span
+                      className="flex flex-col justify-end gap-1 rounded-2xl bg-panel p-6 text-ink"
+                      style={{ width, height }}
+                    >
+                      <span className="text-2xl font-semibold">{label}</span>
+                      <span className="break-all text-muted">
+                        {url.replace(/^https?:\/\/(www\.)?|\/$/g, "")}
+                      </span>
+                    </span>
+                  ) : (
+                    <Image
+                      src={src}
+                      width={width}
+                      height={height}
+                      quality={quality}
+                      loading="eager"
+                      className="rounded-2xl bg-panel"
+                      alt={`Preview of ${label}`}
+                      onError={() => setFailed(true)}
+                    />
+                  )}
+                </a>
               </motion.div>
             )}
           </AnimatePresence>
