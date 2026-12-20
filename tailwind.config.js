@@ -1,19 +1,27 @@
+const colors = require("./theme");
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Hover styles only where there is a real pointer, so taps never stick
+  future: { hoverOnlyWhenSupported: true },
   content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./components/**/*.{js,jsx}",
+    "./app/**/*.{js,jsx}",
+    "./data.js",
   ],
   theme: {
     extend: {
-      backgroundImage: {
-        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
-        "gradient-conic":
-          "conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))",
+      colors,
+      fontFamily: {
+        sans: [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "var(--font-geist)",
+          "system-ui",
+          "sans-serif",
+        ],
       },
     },
   },
-  plugins: [  ],
+  plugins: [],
 };
